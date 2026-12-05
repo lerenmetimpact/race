@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0b1626">
+<title>Race</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Russo+One&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: snel, sportief, direct speelbaar
+   IDEA: tv-uitzending van een race: helder zicht achter de auto, strakke infoblokken
+   COLOUR and TYPE: nachtblauw, raceroood, signaalgeel; Russo One + Inter
+   LAYOUT: scherm = spel over de volle breedte; telefoon = rem links, gas rechts, stuur in het midden */
+:root{color-scheme:dark;--ink:#0b1626;--panel:#10213a;--line:#25406a;--txt:#f4f7fb;--soft:#b9c7da;--red:#e23a3f;--yel:#ffd23f;--grn:#2fd06b}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--ink);color:var(--txt);font:16px/1.45 Inter,system-ui,sans-serif;overflow:hidden;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none;-webkit-tap-highlight-color:transparent;touch-action:none}
+button{font:inherit;color:inherit;cursor:pointer}
+.rf{font-family:"Russo One",Inter,system-ui,sans-serif;letter-spacing:.02em}
+
+/* ================= SCHERM ================= */
+#game{position:fixed;inset:0}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block;image-rendering:auto}
+#hud{position:absolute;inset:0;pointer-events:none}
+.hl{position:absolute;left:14px;top:14px;display:flex;gap:8px;flex-wrap:wrap}
+.box{background:rgba(8,16,30,.72);border:1px solid rgba(255,255,255,.14);border-radius:10px;padding:6px 12px 7px;min-width:92px}
+.box .k{display:block;font:700 11px/1.2 Inter,sans-serif;letter-spacing:.12em;color:var(--soft)}
+.box b{font:22px/1.15 "Russo One",sans-serif;font-variant-numeric:tabular-nums}
+.box.sm b{font-size:18px}
+.spd{position:absolute;right:16px;bottom:14px;background:rgba(8,16,30,.72);border:1px solid rgba(255,255,255,.14);border-radius:14px;
+  padding:8px 14px 8px 16px;display:flex;align-items:center;gap:12px}
+.spd .n{text-align:right}
+.spd b{display:block;font:40px/1 "Russo One",sans-serif;font-variant-numeric:tabular-nums}
+.spd span{font:700 11px/1.4 Inter,sans-serif;letter-spacing:.12em;color:var(--soft)}
+.gear{width:52px;height:52px;border-radius:50%;border:3px solid var(--yel);display:grid;place-items:center;font:26px/1 "Russo One",sans-serif;color:var(--yel)}
+#lights{position:absolute;left:50%;top:9%;transform:translateX(-50%);display:flex;gap:12px;padding:12px 16px;background:#111;border-radius:14px;
+  box-shadow:0 8px 30px rgba(0,0,0,.5);border:2px solid #2a2a2a}
+#lights i{width:46px;height:46px;border-radius:50%;background:#3a1012;box-shadow:inset 0 -6px 10px rgba(0,0,0,.6)}
+#lights i.on{background:radial-gradient(circle at 40% 35%,#ff8a8a,#ff2a2a 55%,#a80d10);box-shadow:0 0 22px #ff3030}
+#big{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);font:clamp(40px,9vw,110px)/1 "Russo One",sans-serif;color:var(--yel);
+  text-shadow:0 4px 0 #000,0 0 30px rgba(0,0,0,.6);pointer-events:none;white-space:nowrap}
+.ov{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(6,12,24,.5)}
+.panel{width:min(600px,100%);max-height:calc(100% - 8px);overflow:auto;background:rgba(14,28,50,.94);border:1px solid var(--line);border-radius:18px;
+  padding:24px 26px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.45)}
+.logo{margin:0;font:clamp(44px,8vw,76px)/1 "Russo One",sans-serif;font-style:italic;color:var(--txt);text-shadow:4px 4px 0 var(--red)}
+.logo em{color:var(--yel);font-style:italic}
+.sub{margin:8px 0 18px;color:var(--soft)}
+.panel h2{margin:0 0 6px;font:30px/1.1 "Russo One",sans-serif}
+.panel p{margin:8px 0}
+.btn{border:0;border-radius:12px;padding:12px 26px;font:20px/1.2 "Russo One",sans-serif;background:var(--yel);color:#1a1300;box-shadow:0 4px 0 #b38f10}
+.btn:active{transform:translateY(2px);box-shadow:0 2px 0 #b38f10}
+.btn.ghost{background:transparent;color:var(--txt);box-shadow:none;border:1px solid var(--line);font:600 15px/1.2 Inter,sans-serif;padding:9px 16px}
+.row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:14px}
+.qr{display:inline-block;background:#fff;border-radius:14px;padding:8px;width:min(240px,46vh)}
+.qr svg{display:block;width:100%;height:auto}
+.stat{display:inline-block;margin-top:10px;padding:6px 14px;border-radius:99px;background:#1b2f4f;color:var(--soft);font-weight:600}
+.stat.ok{background:#11402a;color:#8df0b4}
+.warn{color:#ffb4b4}
+.hint{color:var(--soft);font-size:14px}
+.res{width:100%;border-collapse:collapse;margin:12px 0 4px;font-variant-numeric:tabular-nums}
+.res td{padding:6px 8px;border-bottom:1px solid #22385c;text-align:left}
+.res td:last-child{text-align:right;font-family:"Russo One",sans-serif}
+.res tr.best td{color:var(--yel)}
+.tot{font:36px/1.1 "Russo One",sans-serif;color:var(--yel);margin:4px 0}
+.tools{position:absolute;right:12px;top:12px;display:flex;gap:6px}
+.tools button{border:1px solid rgba(255,255,255,.18);background:rgba(8,16,30,.65);border-radius:9px;padding:6px 10px;font:600 13px/1.2 Inter,sans-serif}
+#toast{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);background:rgba(8,16,30,.88);border:1px solid var(--line);
+  padding:9px 16px;border-radius:10px;font-weight:600;opacity:0;transition:opacity .3s;pointer-events:none;max-width:90vw;text-align:center}
+#toast.on{opacity:1}
+
+/* ================= TELEFOON ================= */
+#ctl{position:fixed;inset:0;display:grid;grid-template-columns:31% 1fr 31%;gap:10px;padding:10px max(10px,env(safe-area-inset-right)) 10px max(10px,env(safe-area-inset-left));
+  background:radial-gradient(circle at 50% 30%,#16294a,#0b1626 70%)}
+.pad{border-radius:22px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:6px;border:3px solid;touch-action:none;transition:background .06s}
+.pad span{font:clamp(22px,5vw,38px)/1 "Russo One",sans-serif;pointer-events:none}
+.pad small{font:600 12px/1.2 Inter,sans-serif;color:var(--soft);pointer-events:none}
+#padL{background:#3a1519;border-color:#8c2a30;color:#ffb3b6}
+#padL.on{background:#c7272e;color:#fff;border-color:#ff6a70}
+#padR{background:#11331f;border-color:#257a46;color:#9cf2bf}
+#padR.on{background:#1fa452;color:#fff;border-color:#6dffa6}
+.pad.off{opacity:.35}
+.mid{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;overflow:hidden}
+.mtop{display:flex;gap:8px;align-items:center;justify-content:center;width:100%}
+#cLap{font:16px/1 "Russo One",sans-serif;color:var(--yel)}
+.small{border:1px solid var(--line);background:#10213a;border-radius:9px;padding:6px 10px;font:600 13px/1.1 Inter,sans-serif}
+#wheel{width:clamp(70px,22vh,120px);height:auto;transition:transform .05s linear}
+.tele{font:600 13px/1.2 Inter,sans-serif;color:var(--soft)}
+.tele b{font:20px/1 "Russo One",sans-serif;color:var(--txt);font-variant-numeric:tabular-nums}
+#cMsg{margin:0;font-size:13px;line-height:1.35;color:var(--txt);max-width:100%}
+#cStart{padding:10px 22px;font-size:20px}
+#rot{position:fixed;inset:0;background:#0b1626;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:30px;text-align:center;z-index:5}
+#rot h2{margin:0;font:26px/1.2 "Russo One",sans-serif}
+#rot p{margin:0;color:var(--soft)}
+#rot svg{width:90px;height:90px}
+@media (orientation:portrait){#ctl:not([hidden]) #rot{display:flex}}
+</style>
+</head>
+<body>
+
+<!-- ============ SCHERM (tablet) ============ -->
+<div id="game">
+  <canvas id="cv" aria-label="Racebaan"></canvas>
+  <div id="hud" hidden>
+    <div class="hl">
+      <div class="box"><span class="k">RONDE</span><b id="hLap">1/3</b></div>
+      <div class="box"><span class="k">TIJD</span><b id="hTime">0:00.000</b></div>
+      <div class="box sm"><span class="k">SNELSTE RONDE</span><b id="hBest">–</b></div>
+    </div>
+    <div class="spd"><div class="n"><b id="hKmh">0</b><span>KM/U</span></div><div class="gear" id="hGear">1</div></div>
+  </div>
+  <div id="lights" hidden><i></i><i></i><i></i><i></i><i></i></div>
+  <div id="big" hidden></div>
+  <div id="ov" class="ov"><div class="panel" id="panel"></div></div>
+  <div class="tools"><button type="button" id="snd">Geluid: aan</button><button type="button" id="fs">Volledig scherm</button></div>
+  <div id="toast" role="status"></div>
+</div>
+
+<!-- ============ TELEFOON (stuur) ============ -->
+<div id="ctl" hidden>
+  <div class="pad" id="padL"><span id="padLt">REM</span><small id="padLs">linkerduim</small></div>
+  <div class="mid">
+    <div class="mtop"><span id="cLap">RONDE –</span><button type="button" class="small" id="cPause" hidden>Pauze</button></div>
+    <svg id="wheel" viewBox="-50 -50 100 100" aria-hidden="true">
+      <circle r="40" fill="none" stroke="#f4f7fb" stroke-width="9"/>
+      <rect x="-5" y="-49" width="10" height="11" rx="2" fill="#ffd23f"/>
+      <path d="M-36 4 L-12 8 L-8 30 M36 4 L12 8 L8 30" stroke="#f4f7fb" stroke-width="8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle r="13" fill="#e23a3f"/>
+    </svg>
+    <div class="tele"><b id="cKmh">0</b> km/u &nbsp;·&nbsp; versnelling <b id="cGear">–</b></div>
+    <p id="cMsg">Verbinden…</p>
+    <button type="button" class="btn" id="cStart" hidden>START</button>
+    <button type="button" class="small" id="cMode">Sturen: kantelen</button>
+  </div>
+  <div class="pad" id="padR"><span id="padRt">GAS</span><small id="padRs">rechterduim</small></div>
+  <div id="rot">
+    <svg viewBox="0 0 100 100" aria-hidden="true"><rect x="18" y="30" width="64" height="40" rx="7" fill="none" stroke="#ffd23f" stroke-width="6"/><path d="M30 18 A30 30 0 0 1 78 22" fill="none" stroke="#f4f7fb" stroke-width="5"/><path d="M78 10 L80 24 L66 24" fill="none" stroke="#f4f7fb" stroke-width="5" stroke-linejoin="round"/></svg>
+    <h2>Draai je telefoon dwars</h2>
+    <p>Houd hem met twee handen vast, als een stuur.</p>
+    <p class="hint">Draait het scherm niet mee? Zet de schermrotatie-vergrendeling even uit.</p>
+  </div>
+</div>
+
+<script defer src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded',()=>{
+const $=id=>document.getElementById(id);
+const clamp=(v,a,z)=>Math.max(a,Math.min(z,v));
+const PRE='lmi-race-';
+const Q=new URLSearchParams(location.search);
+const JOIN=(Q.get('join')||'').replace(/[^A-Za-z0-9]/g,'').slice(0,12).toUpperCase();
+function fmt(t){if(t==null||!isFinite(t))return '–';const m=Math.floor(t/60),s=t-m*60;return m+':'+(s<10?'0':'')+s.toFixed(3)}
+if(JOIN)controller();else game();
+
+/* =====================================================================
+   TELEFOON: HET STUUR
+   ===================================================================== */
+function controller(){
+  $('game').hidden=true;$('ctl').hidden=false;document.title='Race-stuur';
+  let peer=null,conn=null,state='connecting',wl=null,scr='lobby',wait=true;
+  let mode='tilt';
+  try{if(localStorage.getItem('race-steer')==='knop')mode='knop'}catch(e){}
+  let gx=0,gy=0,gz=0,motion=false,listening=false,steer=0,sentAt=0,sentKey='';
+  const pads={L:new Set(),R:new Set()};
+  const msg=t=>{$('cMsg').textContent=t};
+  const vib=ms=>{try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}};
+
+  function setStart(label){const b=$('cStart');if(!label){b.hidden=true;return}b.hidden=false;b.textContent=label}
+  function fail(t){if(state==='lost')return;state='lost';msg(t);setStart('OPNIEUW VERBINDEN')}
+  function connect(){
+    if(!window.Peer){state='lost';msg('De verbinding kon niet laden. Controleer je internet en ververs de pagina.');return}
+    state='connecting';msg('Verbinden met het spel…');setStart(null);
+    conn=null;try{if(peer)peer.destroy()}catch(e){}
+    const me=new Peer({debug:0});peer=me;
+    me.on('open',()=>{
+      const c=peer.connect(PRE+JOIN,{serialization:'json',reliable:true});conn=c;
+      const to=setTimeout(()=>{if(conn===c&&!c.open)fail('Het spelscherm reageert niet. Staat het spel nog open?')},12000);
+      c.on('open',()=>{if(conn!==c)return;clearTimeout(to);state='on';sentKey='';render()});
+      c.on('data',d=>{if(conn===c)onData(d)});
+      c.on('close',()=>{if(conn===c)fail('Verbinding met het spel verbroken.')});
+      c.on('error',()=>{if(conn===c)fail('Verbinding met het spel verbroken.')});
+    });
+    me.on('error',e=>{if(peer===me)fail(e&&e.type==='peer-unavailable'?'Spel niet gevonden. Scan de QR-code opnieuw.':'Er ging iets mis met de verbinding.')});
+  }
+  let res=null;
+  function onData(d){
+    if(!d||typeof d!=='object')return;
+    if(d.t==='bump'){vib(Number(d.ms)||35);return}
+    if(d.t==='tm'){$('cKmh').textContent=String(d.k|0);$('cGear').textContent=String(d.g|0);return}
+    if(d.t!=='st')return;
+    scr=String(d.s);wait=!!d.wait;res=d.res||null;
+    $('cLap').textContent=d.lap?('RONDE '+Math.min(d.lap,d.laps)+'/'+d.laps):'RONDE –';
+    render();
+  }
+  function render(){
+    if(state!=='on')return;
+    $('cPause').hidden=!(scr==='race'||scr==='pause');
+    $('cPause').textContent=scr==='pause'?'Verder':'Pauze';
+    const steerTip=mode==='tilt'?'Kantel je telefoon om te sturen. Rechts is gas, links is remmen.':'Tik links of rechts om te sturen. Gas gaat vanzelf, beide tegelijk is remmen.';
+    if(scr==='done'){
+      msg('Finish!'+(res&&res.total?' Je tijd: '+fmt(res.total)+'.':'')+(res&&res.rec?' Nieuw baanrecord!':'')+' Nog een keer?');
+      setStart('NOG EEN KEER');
+    }else if(wait){
+      msg(scr==='pause'?'Je bent er weer. Druk op START om verder te rijden.':'Houd je telefoon dwars vast, als een stuur. Druk dan op START.');
+      setStart('START');
+    }else if(scr==='count'){msg('Let op de lichten… '+steerTip);setStart(null)}
+    else if(scr==='race'){msg(steerTip);setStart(null)}
+    else if(scr==='pause'){msg('Pauze.');setStart(null)}
+    else{msg('Verbonden! Het spel start zo.');setStart(null)}
+  }
+  function send(m){if(conn&&conn.open)try{conn.send(m)}catch(e){}}
+  async function awake(){try{if('wakeLock' in navigator&&!wl){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}}catch(e){}}
+  function landscape(){
+    try{const el=document.documentElement;
+      if(!document.fullscreenElement&&el.requestFullscreen){el.requestFullscreen({navigationUI:'hide'}).then(()=>{try{screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{})}catch(e){}}).catch(()=>{})}
+    }catch(e){}
+  }
+
+  /* ---- bewegingssensor: kantelen = sturen ----
+     We meten de zwaartekracht in het vlak van het scherm. Ligt de lange kant van de telefoon
+     horizontaal, dan is het stuur recht. Draai je hem als een stuurwiel, dan verandert de hoek.
+     Werkt hetzelfde op iPhone en Android, ook al tellen die twee de richting andersom. */
+  function onMotion(e){
+    const a=e.accelerationIncludingGravity;if(!a||a.x==null||a.y==null)return;
+    motion=true;gx=gx*.6+a.x*.4;gy=gy*.6+a.y*.4;gz=gz*.6+(a.z||0)*.4;
+  }
+  function listen(){if(!listening){window.addEventListener('devicemotion',onMotion);listening=true}}
+  function askMotion(){
+    let p=null;
+    try{if(typeof DeviceMotionEvent!=='undefined'&&typeof DeviceMotionEvent.requestPermission==='function')p=DeviceMotionEvent.requestPermission()}catch(e){p=null}
+    listen();
+    const check=()=>setTimeout(()=>{if(mode==='tilt'&&!motion){setMode('knop');msg('Deze telefoon geeft geen kantelgegevens door. Je stuurt nu met knoppen.')}},1600);
+    if(p&&p.then)p.then(r=>{if(r!=='granted'){setMode('knop');msg('Geen toegang tot de bewegingssensor. Je stuurt nu met knoppen.')}else check()}).catch(()=>{setMode('knop')});
+    else check();
+  }
+  function tiltSteer(){
+    const m=Math.hypot(gx,gy),all=Math.hypot(gx,gy,gz)||1;
+    if(m/all<.25)return steer*.9; /* telefoon ligt bijna plat: houd laatste stand vast */
+    const s=gx>=0?1:-1;
+    const ang=Math.atan2(gy*s,gx*s)*180/Math.PI; /* + is rechts */
+    const v=clamp((Math.abs(ang)-3)/30,0,1);
+    return Math.sign(ang)*v*v*.35+Math.sign(ang)*v*.65;
+  }
+  function setMode(m){
+    mode=m;try{localStorage.setItem('race-steer',m)}catch(e){}
+    $('cMode').textContent='Sturen: '+(m==='tilt'?'kantelen':'knoppen');
+    $('padLt').textContent=m==='tilt'?'REM':'LINKS';$('padRt').textContent=m==='tilt'?'GAS':'RECHTS';
+    $('padLs').textContent=m==='tilt'?'linkerduim':'beide = remmen';$('padRs').textContent=m==='tilt'?'rechterduim':'gas gaat vanzelf';
+    render();
+  }
+  setMode(mode);
+
+  /* ---- knoppen (meerdere vingers tegelijk) ---- */
+  for(const k of ['L','R']){
+    const el=$('pad'+k);
+    el.addEventListener('pointerdown',e=>{e.preventDefault();try{el.setPointerCapture(e.pointerId)}catch(x){}pads[k].add(e.pointerId);el.classList.add('on');awake()});
+    const up=e=>{pads[k].delete(e.pointerId);if(!pads[k].size)el.classList.remove('on')};
+    el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);el.addEventListener('lostpointercapture',up);
+  }
+  document.addEventListener('contextmenu',e=>e.preventDefault());
+
+  $('cStart').addEventListener('click',()=>{
+    if(state==='lost'){connect();return}
+    if(state!=='on')return;
+    if(mode==='tilt')askMotion();
+    awake();landscape();
+    send({t:scr==='done'?'again':'ready'});
+    setStart(null);
+  });
+  $('cMode').addEventListener('click',()=>{
+    const m=mode==='tilt'?'knop':'tilt';
+    if(m==='tilt'){motion=false;setMode('tilt');askMotion()}else setMode('knop');
+  });
+  $('cPause').addEventListener('click',()=>send({t:'pause'}));
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)awake()});
+  setInterval(()=>send({t:'hb'}),1000);
+
+  (function tick(){
+    let g=0,b=0;
+    const L=pads.L.size>0,R=pads.R.size>0;
+    if(mode==='tilt'){steer=tiltSteer();g=R?1:0;b=L?1:0}
+    else{
+      const target=L&&R?0:(R?1:0)-(L?1:0);
+      steer+=(target-steer)*.22;if(Math.abs(steer)<.01)steer=0;
+      b=L&&R?1:0;g=b?0:1;
+    }
+    $('wheel').style.transform='rotate('+(steer*100).toFixed(1)+'deg)';
+    const now=performance.now(),s=Math.round(steer*100)/100,key=s+'|'+g+'|'+b;
+    if(conn&&conn.open&&((key!==sentKey&&now-sentAt>30)||now-sentAt>250)){send({t:'in',s,g,b});sentKey=key;sentAt=now}
+    requestAnimationFrame(tick);
+  })();
+  connect();
+}
+
+/* =====================================================================
+   SCHERM: HET SPEL
+   ===================================================================== */
+function game(){
+const LAPS=3,TRACK='Duinring';
+/* De weg bestaat uit korte stukjes (segmenten). Per stukje bewaren we de bocht en de hoogte.
+   Bij het tekenen projecteren we ze van ver naar dichtbij: de klassieke 'pseudo-3D'-racer. */
+const SEG=200,ROADW=2000,RUMBLE=3,LANES=3,FOV=100,CAMH=1000,DRAW=260,FOG=5;
+const CAMD=1/Math.tan(FOV/2*Math.PI/180),PZ=CAMH*CAMD;
+const MAXS=SEG*60,ACC=MAXS/4.6,BRK=-MAXS*1.1,DEC=-MAXS/5,OFFDEC=-MAXS/1.8,OFFLIM=MAXS/4,CENT=.3,STEERK=1.7,PW=.32,KMH=320;
+const GEARS=[0,.1,.2,.31,.43,.56,.7,.85,1.01];
+const COL={sky1:'#2b78c9',sky2:'#cdeaf7',fog:'#cdeaf7',far:'#9fbfd3',near:'#4d8c4a',grass:['#64b440','#5aa63a'],
+  rumble:['#f4f4f4','#d42a2a'],road:['#727272','#6b6b6b'],lane:'#ededed'};
+
+const cv=$('cv'),ctx=cv.getContext('2d'),ov=$('ov'),panel=$('panel');
+let W=960,H=540;
+function resize(){
+  const r=cv.getBoundingClientRect(),dpr=Math.min(window.devicePixelRatio||1,2);
+  H=Math.round(clamp(r.height*dpr,360,720));W=Math.round(H*clamp(r.width/Math.max(1,r.height),1,2.6));
+  cv.width=W;cv.height=H;
+}
+window.addEventListener('resize',resize);resize();
+
+/* ---------- baan bouwen ---------- */
+const segs=[];let trackLen=0;
+const easeIn=(a,b,p)=>a+(b-a)*p*p, easeInOut=(a,b,p)=>a+(b-a)*(-Math.cos(p*Math.PI)/2+.5);
+const lastY=()=>segs.length?segs[segs.length-1].p2.w.y:0;
+function addSeg(curve,y){
+  const n=segs.length;
+  segs.push({i:n,curve,sprites:[],dark:Math.floor(n/RUMBLE)%2,
+    p1:{w:{y:lastY(),z:n*SEG},c:{},s:{}},p2:{w:{y,z:(n+1)*SEG},c:{},s:{}}});
+}
+function addRoad(enter,hold,leave,curve,hill){
+  const sy=lastY(),ey=sy+Math.round(hill)*SEG,tot=enter+hold+leave;
+  for(let n=0;n<enter;n++)addSeg(easeIn(0,curve,n/enter),easeInOut(sy,ey,n/tot));
+  for(let n=0;n<hold;n++)addSeg(curve,easeInOut(sy,ey,(enter+n)/tot));
+  for(let n=0;n<leave;n++)addSeg(easeInOut(curve,0,n/leave),easeInOut(sy,ey,(enter+hold+n)/tot));
+}
+/* [in, vast, uit, bocht(- links / + rechts), heuvel] */
+[[10,60,10,0,0],[25,50,25,-4,0],[25,25,25,0,20],[25,50,25,6,-20],[40,60,40,0,0],
+ [25,25,25,-2,0],[25,25,25,4,10],[25,25,25,2,0],[25,25,25,-3,-10],
+ [50,80,50,3,30],[25,25,25,0,-15],[25,50,25,-6,-15],[40,50,40,0,0],[25,50,25,4,10],[25,40,25,-3,0]
+].forEach(a=>addRoad(...a));
+addRoad(60,60,60,-1,-lastY()/SEG);
+addRoad(10,40,10,0,0);
+trackLen=segs.length*SEG;
+const N=segs.length;
+const findSeg=z=>segs[Math.floor(z/SEG)%N];
+const START=Math.floor(PZ/SEG)%N;
+segs[START].start=1;segs[START+1].start=2;
+
+/* ---------- decor (zelf getekend) ---------- */
+function mk(w,h,f){const c=document.createElement('canvas');c.width=w;c.height=h;f(c.getContext('2d'),w,h);return c}
+function rr(g,x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()}
+const F='"Russo One","Arial Black",sans-serif';
+let IMG={},CAR=null;
+function buildArt(){
+  IMG.tree=mk(140,230,(g,w,h)=>{
+    g.fillStyle='#6b4423';g.fillRect(w/2-9,h-48,18,48);
+    [['#1d5a31',10,92,40],['#22693a',52,140,54],['#2a7a43',96,186,68]].forEach(([c,t,b,hw])=>{g.fillStyle=c;g.beginPath();g.moveTo(w/2,t);g.lineTo(w/2+hw,b);g.lineTo(w/2-hw,b);g.closePath();g.fill()});
+    g.fillStyle='rgba(255,255,255,.08)';g.beginPath();g.moveTo(w/2,10);g.lineTo(w/2-40,92);g.lineTo(w/2-10,92);g.closePath();g.fill();
+  });
+  IMG.bush=mk(180,100,(g)=>{[[50,62,40,'#3f8a3a'],[95,48,48,'#4a9a42'],[138,64,38,'#3f8a3a'],[92,74,36,'#55a84a']].forEach(([x,y,r,c])=>{g.fillStyle=c;g.beginPath();g.arc(x,y,r,0,7);g.fill()})});
+  const sign=(t1,t2,bg,fg)=>mk(340,200,(g,w)=>{
+    g.fillStyle='#8a929c';g.fillRect(50,120,14,80);g.fillRect(w-64,120,14,80);
+    rr(g,4,4,w-8,124,12);g.fillStyle='#fff';g.fill();rr(g,12,12,w-24,108,8);g.fillStyle=bg;g.fill();
+    g.fillStyle=fg;g.textAlign='center';g.textBaseline='middle';
+    if(t2){g.font='40px '+F;g.fillText(t1,w/2,48);g.font='600 24px Inter,Arial,sans-serif';g.fillText(t2,w/2,90)}
+    else{g.font='48px '+F;g.fillText(t1,w/2,68)}
+  });
+  IMG.s1=sign('LEREN MET','IMPACT','#e23a3f','#fff');
+  IMG.s2=sign('DUINRING','circuit Beers','#10213a','#ffd23f');
+  IMG.s3=sign('GAS EROP!','','#ffd23f','#1a1300');
+  IMG.s4=sign('REMMEN!','bocht na 200 m','#fff','#d42a2a');
+  IMG.s5=sign('PITSTOP','koffie & stroopwafels','#2fd06b','#062312');
+  const chev=dir=>mk(220,150,(g,w)=>{
+    g.fillStyle='#8a929c';g.fillRect(w/2-7,96,14,54);
+    rr(g,2,2,w-4,96,8);g.fillStyle='#111';g.fill();g.fillStyle='#ffd23f';
+    for(let i=0;i<3;i++){const x=40+i*52;g.beginPath();
+      if(dir>0){g.moveTo(x,18);g.lineTo(x+30,50);g.lineTo(x,82);g.lineTo(x+16,82);g.lineTo(x+46,50);g.lineTo(x+16,18)}
+      else{g.moveTo(x+46,18);g.lineTo(x+16,50);g.lineTo(x+46,82);g.lineTo(x+30,82);g.lineTo(x,50);g.lineTo(x+30,18)}
+      g.closePath();g.fill()}
+  });
+  IMG.chR=chev(1);IMG.chL=chev(-1);
+  IMG.gantry=mk(1100,360,(g,w)=>{
+    g.fillStyle='#5b6470';g.fillRect(30,90,40,270);g.fillRect(w-70,90,40,270);
+    g.fillStyle='#10213a';g.fillRect(0,20,w,120);
+    for(let i=0;i<44;i++){g.fillStyle=i%2?'#fff':'#111';g.fillRect(i*25,20,25,14);g.fillStyle=i%2?'#111':'#fff';g.fillRect(i*25,126,25,14)}
+    g.fillStyle='#fff';g.font='64px '+F;g.textAlign='center';g.textBaseline='middle';g.fillText('START  ·  FINISH',w/2,82);
+  });
+  CAR=mk(420,230,(g,w,h)=>{ /* eigen ontwerp: open raceauto van achteren */
+    const team='#d8262c',dark='#8f1418';
+    g.fillStyle='rgba(0,0,0,.35)';g.beginPath();g.ellipse(w/2,h-12,w/2-6,14,0,0,7);g.fill();
+    const tyre=(x)=>{rr(g,x,92,96,128,18);g.fillStyle='#151515';g.fill();g.fillStyle='#2b2b2b';for(let i=0;i<5;i++)g.fillRect(x+8,104+i*22,80,7);
+      g.fillStyle='#ffd23f';g.fillRect(x+6,150,84,4)};
+    tyre(4);tyre(w-100);
+    g.fillStyle='#262626';g.fillRect(96,150,w-192,20); /* ophanging */
+    g.fillStyle=team;g.beginPath();g.moveTo(140,200);g.lineTo(152,84);g.quadraticCurveTo(w/2,52,w-152,84);g.lineTo(w-140,200);g.closePath();g.fill();
+    g.fillStyle=dark;g.beginPath();g.moveTo(w/2-14,60);g.lineTo(w/2+14,60);g.lineTo(w/2+10,150);g.lineTo(w/2-10,150);g.closePath();g.fill();
+    g.fillStyle='#1d1d1d';rr(g,138,186,w-276,30,6);g.fill();
+    g.fillStyle='#ff3b3b';rr(g,w/2-18,190,36,12,3);g.fill();
+    g.fillStyle='#1a1a1a';g.fillRect(w/2-60,54,10,40);g.fillRect(w/2+50,54,10,40);
+    g.fillStyle=team;rr(g,58,14,w-116,40,8);g.fill();
+    g.fillStyle=dark;g.fillRect(58,40,w-116,14);
+    g.fillStyle='#fff';g.font='26px '+F;g.textAlign='center';g.textBaseline='middle';g.fillText('7',w/2,34);
+    g.fillStyle='#151515';rr(g,48,6,22,64,4);g.fill();rr(g,w-70,6,22,64,4);g.fill();
+    g.fillStyle='#ffd23f';g.beginPath();g.arc(w/2,96,15,Math.PI,0);g.fill();
+  });
+}
+buildArt();
+if(document.fonts&&document.fonts.load){Promise.all([document.fonts.load('40px "Russo One"')]).then(buildArt).catch(()=>{})}
+
+const SPR={tree:{w:.75,col:1},bush:{w:.55,col:1},s1:{w:1,col:1},s2:{w:1,col:1},s3:{w:1,col:1},s4:{w:1,col:1},s5:{w:1,col:1},
+  chR:{w:.5,col:1},chL:{w:.5,col:1},gantry:{w:2.75,col:0}};
+function addSpr(n,k,off){if(n>=0&&n<N)segs[n].sprites.push({k,off,w:SPR[k].w,col:SPR[k].col})}
+(function decorate(){
+  let seed=11;const rnd=()=>{seed=(seed*16807)%2147483647;return (seed-1)/2147483646};
+  addSpr(START,'gantry',0);
+  for(let n=START+12;n<N-8;n+=3+Math.floor(rnd()*4)){
+    if(segs[n].sprites.length)continue;
+    const side=rnd()<.5?-1:1;addSpr(n,rnd()<.72?'tree':'bush',side*(1.55+rnd()*3.2));
+    if(rnd()<.35)addSpr(n,'tree',-side*(1.7+rnd()*3));
+  }
+  for(let n=0;n<N;n++){
+    const c=segs[n].curve;
+    if(Math.abs(c)>=2.5&&n%11===0)addSpr(n,c>0?'chR':'chL',c>0?-1.28:1.28);
+  }
+  const boards=['s2','s1','s3','s5','s1','s2','s3','s1'];
+  for(let i=0;i<boards.length;i++){const n=Math.floor(30+i*(N-60)/boards.length);addSpr(n,boards[i],i%2?1.35:-1.35)}
+  for(let n=1;n<N;n++){ /* waarschuwing voor scherpe bochten */
+    if(Math.abs(segs[n].curve)>=4&&Math.abs(segs[n-1].curve)<4&&n>45){addSpr(n-40,'s4',segs[n].curve>0?-1.35:1.35)}
+  }
+})();
+
+/* ---------- geluid ---------- */
+let ac=null,mute=false,eng=null;
+try{mute=localStorage.getItem('race-mute')==='1'}catch(e){}
+function unlock(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch(e){}}
+function beep(f,d,type,vol){
+  if(mute||!ac)return;
+  try{const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.type=type||'square';o.frequency.value=f;g.gain.setValueAtTime(vol||.08,t);
+    g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+d)}catch(e){}
+}
+function engine(on,rpm,load){
+  if(!ac)return;
+  try{
+    if(!eng){const o1=ac.createOscillator(),o2=ac.createOscillator(),f=ac.createBiquadFilter(),g=ac.createGain();
+      o1.type='sawtooth';o2.type='square';f.type='lowpass';f.frequency.value=700;g.gain.value=0;
+      o1.connect(f);o2.connect(f);f.connect(g);g.connect(ac.destination);o1.start();o2.start();eng={o1,o2,f,g}}
+    const t=ac.currentTime,fr=48+rpm*150;
+    eng.o1.frequency.setTargetAtTime(fr,t,.04);eng.o2.frequency.setTargetAtTime(fr*.502,t,.04);
+    eng.f.frequency.setTargetAtTime(500+load*900,t,.08);
+    eng.g.gain.setTargetAtTime(on&&!mute?.035+load*.025:0,t,.08);
+  }catch(e){}
+}
+function setSnd(){$('snd').textContent='Geluid: '+(mute?'uit':'aan')}
+setSnd();
+
+/* ---------- spelstatus ---------- */
+let st='menu',ctrl='phone',pos=0,px=0,speed=0,steer=0,inG=0,inB=0,lap=1,lapT=0,totT=0,laps=[],best=null,lastLapShow=0;
+let skyOff=0,hillOff=0,gear=1,rpm=.3,offT=0,bumpT=0,lightsT=null,wait=true,lost=false,attract=true,record=null,res=null;
+try{record=Number(localStorage.getItem('race-rec-'+TRACK))||null}catch(e){}
+const keys={};
+
+/* ---------- verbinding met de telefoon ---------- */
+let peer=null,room='',peerReady=false,netErr=null,phone=null,seen=0;
+function code6(){const A='ABCDEFGHJKMNPQRSTUVWXYZ23456789',r=crypto.getRandomValues(new Uint32Array(6));let s='';for(const x of r)s+=A[x%A.length];return s}
+const phoneIn=()=>!!(phone&&phone.open);
+function psend(m){if(phoneIn())try{phone.send(m)}catch(e){}}
+function pushState(){psend({t:'st',s:st==='menu'?'lobby':st,wait,lap:st==='race'||st==='pause'||st==='count'?lap:0,laps:LAPS,res})}
+function ensurePeer(){
+  if(peer&&!peer.destroyed)return;
+  if(!window.Peer){netErr='nolib';return}
+  room=code6();peerReady=false;netErr=null;
+  peer=new Peer(PRE+room,{debug:0});
+  peer.on('open',()=>{peerReady=true;netErr=null;refresh()});
+  peer.on('connection',c=>{
+    c.on('open',()=>{
+      const old=phone;phone=c;seen=performance.now();lost=false;if(old&&old!==c)try{old.close()}catch(e){}
+      ctrl='phone';inG=inB=0;steer=0;
+      if(st==='race'){pause(true)} /* nieuwe telefoon midden in de race: eerst bevestigen */
+      pushState();refresh();toast('Telefoon verbonden');
+    });
+    c.on('data',d=>{if(phone===c){seen=performance.now();onNet(d)}});
+    c.on('close',()=>{if(phone===c){phone=null;onLeave()}});
+    c.on('error',()=>{});
+  });
+  peer.on('disconnected',()=>{try{if(!peer.destroyed)peer.reconnect()}catch(e){}});
+  peer.on('error',e=>{
+    if(e.type==='unavailable-id'){try{peer.destroy()}catch(x){}peer=null;ensurePeer();return}
+    if(e.type==='peer-unavailable')return;
+    netErr=e.type||'fout';refresh();
+  });
+}
+setInterval(()=>{if(phoneIn()&&performance.now()-seen>5000){const c=phone;phone=null;try{c.close()}catch(e){}onLeave()}},1000);
+setInterval(()=>{if(phoneIn()&&(st==='race'||st==='count'))psend({t:'tm',k:Math.round(speed/MAXS*KMH),g:gear})},150);
+function onNet(d){
+  if(!d||typeof d!=='object')return;
+  if(d.t==='in'){steer=clamp(Number(d.s)||0,-1,1);inG=d.g?1:0;inB=d.b?1:0}
+  else if(d.t==='ready'){if(wait&&(st==='lobby'||st==='pause'||st==='menu')){wait=false;go()}}
+  else if(d.t==='again'){if(st==='done')newRace()}
+  else if(d.t==='pause'){if(st==='race')pause(false);else if(st==='pause'&&!wait)resume()}
+}
+function onLeave(){
+  if(ctrl!=='phone')return;
+  inG=inB=0;steer=0;
+  if(st==='race'||st==='count'){lost=true;pause(true)}
+  else if(st==='pause'){lost=true;wait=true}
+  else if(st==='lobby')wait=true;
+  refresh();
+}
+
+/* ---------- schermen ---------- */
+function qrSvg(url){
+  if(!window.qrcode)return '<p class="warn">QR-code kon niet laden.</p>';
+  const q=window.qrcode(0,'M');q.addData(url);q.make();
+  return q.createSvgTag({cellSize:4,margin:8,scalable:true});
+}
+function qrBlock(){
+  const online=location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1';
+  if(!online)return '<p class="warn">De telefoon werkt alleen als het spel online staat. Open het spel via de link van GitHub.</p>';
+  if(!window.Peer||netErr==='nolib')return '<p class="warn">De verbinding kon niet laden. Controleer je internet en ververs de pagina.</p>';
+  if(netErr)return '<p class="warn">De koppeldienst reageert niet.</p><div class="row"><button type="button" class="btn ghost" data-a="retry">Opnieuw proberen</button></div>';
+  if(!peerReady)return '<p class="hint">Even verbinden…</p>';
+  const url=location.origin+location.pathname+'?join='+room;
+  return '<div class="qr" data-url="'+url+'">'+qrSvg(url)+'</div><br>'+
+    '<span class="stat'+(phoneIn()?' ok':'')+'">'+(phoneIn()?'Telefoon verbonden: druk op START op je telefoon':'Wacht op scan…')+'</span>';
+}
+function show(h){panel.innerHTML=h;ov.hidden=false}
+function refresh(){
+  if(st==='menu'){
+    show('<h1 class="logo">RACE<em>!</em></h1><p class="sub">Baan: '+TRACK+' · '+LAPS+' rondes'+(record?' · baanrecord '+fmt(record):'')+'</p>'+
+      '<button type="button" class="btn" data-a="start">Start</button>'+
+      '<p class="hint" style="margin-top:16px">Je telefoon wordt je stuur. Kantelen is sturen, rechts gas, links remmen.</p>');
+  }else if(st==='lobby'){
+    show('<h2>Scan met je telefoon</h2><p class="hint">Je telefoon wordt je stuur.</p>'+qrBlock()+
+      '<div class="row"><button type="button" class="btn ghost" data-a="kbd">Of speel met het toetsenbord</button></div>');
+  }else if(st==='pause'){
+    if(lost||!phoneIn()&&ctrl==='phone')show('<h2>Telefoon kwijt</h2><p class="hint">Scan opnieuw en druk op START op je telefoon. De race wacht op je.</p>'+qrBlock());
+    else if(wait&&ctrl==='phone')show('<h2>Klaar om verder te rijden?</h2><p class="hint">Druk op START op je telefoon.</p>');
+    else show('<h2>Pauze</h2><div class="row"><button type="button" class="btn" data-a="resume">Verder</button><button type="button" class="btn ghost" data-a="quit">Stoppen</button></div>');
+  }else if(st==='done'){
+    const bi=laps.indexOf(Math.min(...laps));
+    show('<h2>Finish!</h2><p class="tot">'+fmt(res.total)+'</p>'+(res.rec?'<p style="color:var(--grn);font-weight:700">Nieuw baanrecord!</p>':(record?'<p class="hint">Baanrecord: '+fmt(record)+'</p>':''))+
+      '<table class="res">'+laps.map((t,i)=>'<tr'+(i===bi?' class="best"':'')+'><td>Ronde '+(i+1)+(i===bi?' · snelste':'')+'</td><td>'+fmt(t)+'</td></tr>').join('')+'</table>'+
+      '<div class="row"><button type="button" class="btn" data-a="again">Nog een keer</button><button type="button" class="btn ghost" data-a="quit">Naar het begin</button></div>'+
+      (ctrl==='phone'?'<p class="hint">Of druk op NOG EEN KEER op je telefoon.</p>':''));
+  }else ov.hidden=true;
+}
+panel.addEventListener('click',e=>{
+  const b=e.target.closest('[data-a]');if(!b)return;unlock();
+  const a=b.dataset.a;
+  if(a==='start'){st='lobby';wait=true;ctrl='phone';ensurePeer();refresh();pushState()}
+  else if(a==='kbd'){ctrl='kbd';wait=false;go()}
+  else if(a==='retry'){try{peer&&peer.destroy()}catch(x){}peer=null;netErr=null;ensurePeer();refresh()}
+  else if(a==='resume')resume();
+  else if(a==='again')newRace();
+  else if(a==='quit'){st=ctrl==='phone'&&phoneIn()?'lobby':'menu';wait=true;attract=true;hud(false);refresh();pushState()}
+});
+
+let toastT=null;
+function toast(t){const el=$('toast');el.textContent=t;el.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove('on'),2200)}
+function hud(on){$('hud').hidden=!on}
+
+/* ---------- race-verloop ---------- */
+function resetCar(){pos=0;px=0;speed=0;skyOff=0;hillOff=0;lap=1;lapT=0;totT=0;laps=[];best=null;res=null;attract=false;gear=1}
+function go(){ /* start of herstart met lichten */
+  if(st==='pause'){countIn(false);return}
+  resetCar();countIn(true);
+}
+function countIn(full){
+  st='count';lost=false;ov.hidden=true;hud(true);pushState();
+  const L=[...$('lights').children];L.forEach(l=>{l.classList.remove('on');l.style.visibility=''});$('lights').hidden=false;$('big').hidden=true;
+  clearTimeout(lightsT);
+  let i=0;const n=full?5:3;
+  if(!full)L.forEach((l,k)=>{if(k>=n)l.style.visibility='hidden'});
+  const step=()=>{
+    if(i<n){L[i].classList.add('on');beep(440,.18,'square',.07);i++;lightsT=setTimeout(step,i<n?750:600+Math.random()*700);return}
+    L.forEach(l=>{l.classList.remove('on');l.style.visibility=''});$('lights').hidden=true;
+    beep(880,.35,'square',.09);big('GO!',700);st='race';last=performance.now();pushState();
+  };
+  lightsT=setTimeout(step,700);
+}
+let bigT=null;
+function big(t,ms){const el=$('big');el.textContent=t;el.hidden=false;clearTimeout(bigT);bigT=setTimeout(()=>{el.hidden=true},ms)}
+function pause(needReady){
+  if(st!=='race'&&st!=='count')return;
+  clearTimeout(lightsT);$('lights').hidden=true;
+  st='pause';wait=needReady&&ctrl==='phone';refresh();pushState();
+}
+function resume(){if(st!=='pause')return;if(ctrl==='phone'&&wait)return;countIn(false)}
+function newRace(){wait=false;resetCar();st='lobby';go()}
+function finish(){
+  st='done';hud(false);$('big').hidden=true;
+  const total=laps.reduce((a,b)=>a+b,0),rec=!record||total<record;
+  if(rec){record=total;try{localStorage.setItem('race-rec-'+TRACK,String(total))}catch(e){}}
+  res={total,best:Math.min(...laps),rec};
+  beep(660,.15,'square',.08);setTimeout(()=>beep(990,.3,'square',.08),160);
+  refresh();pushState();
+}
+
+/* ---------- natuurkunde ---------- */
+const inc=(s,d,m)=>{let r=s+d;while(r>=m)r-=m;while(r<0)r+=m;return r};
+const overlap=(x1,w1,x2,w2)=>!((x1+w1/2)<(x2-w2/2)||(x1-w1/2)>(x2+w2/2));
+function update(dt){
+  const racing=st==='race';
+  const ps=findSeg(pos+PZ),sp=speed/MAXS,dx=dt*2*sp;
+  let g=0,b=0,s=0;
+  if(attract){ /* demo-rit achter het menu */
+    s=clamp(-px*2+sp*ps.curve*CENT/STEERK,-1,1);g=sp<.55?1:0;
+  }else if(racing){
+    if(ctrl==='kbd'){s=(keys.r?1:0)-(keys.l?1:0);g=keys.u?1:0;b=keys.d?1:0;steer+=(s-steer)*.25;s=steer}
+    else{s=steer;g=inG;b=inB}
+  }
+  const startPos=pos;
+  pos=inc(pos,dt*speed,trackLen);
+  px+=dx*s*STEERK;
+  px-=dx*sp*ps.curve*CENT;
+  if(b)speed+=BRK*dt;else if(g)speed+=ACC*(1.15-.75*sp)*dt;else speed+=DEC*dt;
+  const off=Math.abs(px)>1.05;
+  if(off&&speed>OFFLIM)speed+=OFFDEC*dt;
+  if(off&&speed>OFFLIM&&racing){offT+=dt;if(offT>.35){offT=0;psend({t:'bump',ms:20})}}
+  if(Math.abs(px)>1.2&&racing){
+    for(const sp2 of ps.sprites){
+      if(!sp2.col)continue;
+      if(overlap(px,PW,sp2.off+sp2.w/2*(sp2.off>0?1:-1),sp2.w)){
+        speed=Math.min(speed,MAXS/6);const np=ps.p1.w.z-PZ;if(np>0)pos=np;
+        if(performance.now()-bumpT>500){bumpT=performance.now();psend({t:'bump',ms:120});beep(90,.2,'sawtooth',.1)}
+        break;
+      }
+    }
+  }
+  px=clamp(px,-3,3);speed=clamp(speed,0,MAXS);
+  const dz=dt*speed/SEG;
+  skyOff=inc(skyOff,.0012*ps.curve*dz,1);hillOff=inc(hillOff,.0025*ps.curve*dz,1);
+  /* automatische versnellingsbak */
+  const v=speed/MAXS;gear=1;while(gear<8&&v>=GEARS[gear])gear++;
+  const within=(v-GEARS[gear-1])/(GEARS[gear]-GEARS[gear-1]);
+  rpm=st==='count'?.35+(inG||keys.u?.5:0):.28+.72*clamp(within,0,1);
+  engine(st==='race'||st==='count'||attract,rpm,g?1:.2);
+  if(racing){
+    lapT+=dt;totT+=dt;
+    if(startPos+dt*speed>=trackLen){ /* over de streep */
+      laps.push(lapT);best=best==null?lapT:Math.min(best,lapT);
+      if(lap>=LAPS){finish();return}
+      lap++;big(lap===LAPS?'LAATSTE RONDE':'RONDE '+lap,1300);beep(700,.12,'square',.07);lapT=0;pushState();
+    }
+  }
+  if(st==='count'){speed=0}
+}
+
+/* ---------- tekenen ---------- */
+function project(p,cx,cy,cz){
+  p.c.x=-cx;p.c.y=p.w.y-cy;p.c.z=p.w.z-cz;
+  p.s.scale=CAMD/p.c.z;
+  p.s.x=Math.round(W/2+p.s.scale*p.c.x*W/2);
+  p.s.y=Math.round(H/2-p.s.scale*p.c.y*H/2);
+  p.s.w=Math.round(p.s.scale*ROADW*W/2);
+}
+function quad(x1,y1,x2,y2,x3,y3,x4,y4,c){ctx.fillStyle=c;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.lineTo(x3,y3);ctx.lineTo(x4,y4);ctx.closePath();ctx.fill()}
+function ridge(off,base,amp,color,f,sd){
+  ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(0,H);
+  for(let x=0;x<=W+8;x+=8){const u=(x/W+off)*Math.PI*2;
+    ctx.lineTo(x,base-amp*(.55+.28*Math.sin(u*f[0]+sd)+.14*Math.sin(u*f[1]+sd*2.3)+.07*Math.sin(u*f[2]+sd*.7)))}
+  ctx.lineTo(W,H);ctx.closePath();ctx.fill();
+}
+function drawSeg(sg){
+  const a=sg.p1.s,b=sg.p2.s,d=sg.dark,r1=a.w/6,r2=b.w/6;
+  ctx.fillStyle=COL.grass[d];ctx.fillRect(0,b.y,W,a.y-b.y);
+  quad(a.x-a.w-r1,a.y,a.x-a.w,a.y,b.x-b.w,b.y,b.x-b.w-r2,b.y,COL.rumble[d]);
+  quad(a.x+a.w+r1,a.y,a.x+a.w,a.y,b.x+b.w,b.y,b.x+b.w+r2,b.y,COL.rumble[d]);
+  if(sg.start){
+    const cols=14;
+    for(let i=0;i<cols;i++){
+      const ax1=a.x-a.w+a.w*2*i/cols,ax2=a.x-a.w+a.w*2*(i+1)/cols,bx1=b.x-b.w+b.w*2*i/cols,bx2=b.x-b.w+b.w*2*(i+1)/cols;
+      quad(ax1,a.y,ax2,a.y,bx2,b.y,bx1,b.y,(i+sg.start)%2?'#f6f6f6':'#151515');
+    }
+  }else{
+    quad(a.x-a.w,a.y,a.x+a.w,a.y,b.x+b.w,b.y,b.x-b.w,b.y,COL.road[d]);
+    if(!d){
+      const l1=a.w/32,l2=b.w/32,lw1=a.w*2/LANES,lw2=b.w*2/LANES;let lx1=a.x-a.w+lw1,lx2=b.x-b.w+lw2;
+      for(let k=1;k<LANES;k++){quad(lx1-l1/2,a.y,lx1+l1/2,a.y,lx2+l2/2,b.y,lx2-l2/2,b.y,COL.lane);lx1+=lw1;lx2+=lw2}
+    }
+  }
+  if(sg.fog<1){ctx.globalAlpha=1-sg.fog;ctx.fillStyle=COL.fog;ctx.fillRect(0,b.y,W,a.y-b.y);ctx.globalAlpha=1}
+}
+function drawSprite(sp,sg){
+  const img=IMG[sp.k];if(!img)return;
+  const s=sg.p1.s,dw=sp.w*s.w,dh=dw*img.height/img.width;
+  if(dw<1||dw>W*4)return;
+  const x=s.x+sp.off*s.w+(sp.off<0?-dw:sp.off>0?0:-dw/2),y=s.y-dh;
+  const clipH=Math.max(0,y+dh-sg.clip);
+  if(clipH>=dh)return;
+  ctx.globalAlpha=sg.fog<1?.35+.65*sg.fog:1;
+  ctx.drawImage(img,0,0,img.width,img.height-img.height*clipH/dh,x,y,dw,dh-clipH);
+  ctx.globalAlpha=1;
+}
+let tAll=0;
+function render(){
+  const base=findSeg(pos),bp=(pos%SEG)/SEG,ps=findSeg(pos+PZ),pp=((pos+PZ)%SEG)/SEG;
+  const py=ps.p1.w.y+(ps.p2.w.y-ps.p1.w.y)*pp;
+  const sky=ctx.createLinearGradient(0,0,0,H*.58);sky.addColorStop(0,COL.sky1);sky.addColorStop(1,COL.sky2);
+  ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+  ridge(skyOff,H*.5,H*.17,COL.far,[2,5,11],1.3);
+  ridge(hillOff,H*.53,H*.1,COL.near,[3,7,13],4.1);
+  let maxy=H,x=0,dx=-(base.curve*bp);
+  for(let n=0;n<DRAW;n++){
+    const sg=segs[(base.i+n)%N],loop=sg.i<base.i,cz=pos-(loop?trackLen:0);
+    sg.fog=1/Math.pow(Math.E,(n/DRAW)*(n/DRAW)*FOG);sg.clip=maxy;
+    project(sg.p1,px*ROADW-x,py+CAMH,cz);
+    project(sg.p2,px*ROADW-x-dx,py+CAMH,cz);
+    x+=dx;dx+=sg.curve;
+    if(sg.p1.c.z<=CAMD||sg.p2.s.y>=sg.p1.s.y||sg.p2.s.y>=maxy)continue;
+    drawSeg(sg);maxy=sg.p1.s.y;
+  }
+  for(let n=DRAW-1;n>0;n--){const sg=segs[(base.i+n)%N];for(const sp of sg.sprites)drawSprite(sp,sg)}
+  /* eigen auto */
+  if(CAR){
+    const cw=PW*W,ch=cw*CAR.height/CAR.width,sp=speed/MAXS,off=Math.abs(px)>1.05;
+    const bounce=(off?4:1.2)*sp*Math.sin(tAll*(off?55:30))*H/540;
+    const lean=(attract?0:(st==='race'?steer:0))*.05;
+    ctx.save();ctx.translate(W/2,H-6+bounce);ctx.rotate(lean);
+    ctx.drawImage(CAR,-cw/2,-ch,cw,ch);
+    if(off&&sp>.15){ctx.fillStyle='rgba(150,120,70,.45)';for(let i=0;i<6;i++){const r=(6+Math.random()*12)*cw/400;ctx.beginPath();ctx.arc((i%2?1:-1)*(cw*.38)+(Math.random()-.5)*cw*.1,-ch*.08-Math.random()*ch*.2,r,0,7);ctx.fill()}}
+    ctx.restore();
+  }
+}
+function hudUpdate(){
+  $('hLap').textContent=Math.min(lap,LAPS)+'/'+LAPS;
+  $('hTime').textContent=fmt(totT);
+  $('hBest').textContent=best==null?'–':fmt(best);
+  $('hKmh').textContent=String(Math.round(speed/MAXS*KMH));
+  $('hGear').textContent=String(gear);
+}
+
+/* ---------- hoofdlus ---------- */
+let last=performance.now();
+function frame(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;tAll+=dt;
+  if(st==='race'||st==='count'||attract)update(dt);else engine(false,0,0);
+  render();if(!$('hud').hidden)hudUpdate();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+/* ---------- toetsenbord (handig om te testen) ---------- */
+const KM={ArrowLeft:'l',a:'l',A:'l',ArrowRight:'r',d:'r',D:'r',ArrowUp:'u',w:'u',W:'u',ArrowDown:'d',s:'d',S:'d'};
+window.addEventListener('keydown',e=>{
+  if(KM[e.key]){keys[KM[e.key]]=true;e.preventDefault()}
+  if(e.key==='p'||e.key==='P'||e.key==='Escape'){if(st==='race')pause(false);else if(st==='pause')resume()}
+});
+window.addEventListener('keyup',e=>{if(KM[e.key])keys[KM[e.key]]=false});
+
+$('snd').addEventListener('click',()=>{unlock();mute=!mute;try{localStorage.setItem('race-mute',mute?'1':'0')}catch(e){}setSnd()});
+$('fs').addEventListener('click',()=>{unlock();try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{})}catch(e){}});
+document.addEventListener('pointerdown',unlock,{passive:true});
+window.addEventListener('pagehide',()=>{try{peer&&peer.destroy()}catch(e){}});
+/* test-haakje voor automatische tests */
+window.__race={get st(){return st},get lap(){return lap},get speed(){return speed},get px(){return px},get pos(){return pos},get steer(){return steer},get room(){return room},get N(){return N},set pos(v){pos=v}};
+refresh();
+}
+});
+</script>
+</body>
+</html>
