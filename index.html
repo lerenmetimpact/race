@@ -92,11 +92,15 @@ button{font:inherit;color:inherit;cursor:pointer}
 .tele b{font:20px/1 "Russo One",sans-serif;color:var(--txt);font-variant-numeric:tabular-nums}
 #cMsg{margin:0;font-size:13px;line-height:1.35;color:var(--txt);max-width:100%}
 #cStart{padding:10px 22px;font-size:20px}
-#rot{position:fixed;inset:0;background:#0b1626;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:30px;text-align:center;z-index:5}
-#rot h2{margin:0;font:26px/1.2 "Russo One",sans-serif}
-#rot p{margin:0;color:var(--soft)}
-#rot svg{width:90px;height:90px}
-@media (orientation:portrait){#ctl:not([hidden]) #rot{display:flex}}
+/* Staat de schermrotatie vast (vaak op iPhone), dan blijft de pagina staand terwijl je de telefoon dwars houdt.
+   Daarom draaien we de bediening dan zelf een kwartslag. Met 'Beeld omdraaien' kies je de andere kant op. */
+#cFlip{display:none}
+@media (orientation:portrait){
+  #ctl{inset:auto;top:50%;left:50%;width:100vh;height:100vw;width:100dvh;height:100dvw;padding:10px;
+    transform:translate(-50%,-50%) rotate(90deg)}
+  #ctl.flip{transform:translate(-50%,-50%) rotate(-90deg)}
+  #cFlip{display:inline-block}
+}
 </style>
 </head>
 <body>
@@ -133,15 +137,9 @@ button{font:inherit;color:inherit;cursor:pointer}
     <div class="tele"><b id="cKmh">0</b> km/u &nbsp;·&nbsp; versnelling <b id="cGear">–</b></div>
     <p id="cMsg">Verbinden…</p>
     <button type="button" class="btn" id="cStart" hidden>START</button>
-    <button type="button" class="small" id="cMode">Sturen: kantelen</button>
+    <div class="mtop"><button type="button" class="small" id="cMode">Sturen: kantelen</button><button type="button" class="small" id="cFlip">Beeld omdraaien</button></div>
   </div>
   <div class="pad" id="padR"><span id="padRt">GAS</span><small id="padRs">rechterduim</small></div>
-  <div id="rot">
-    <svg viewBox="0 0 100 100" aria-hidden="true"><rect x="18" y="30" width="64" height="40" rx="7" fill="none" stroke="#ffd23f" stroke-width="6"/><path d="M30 18 A30 30 0 0 1 78 22" fill="none" stroke="#f4f7fb" stroke-width="5"/><path d="M78 10 L80 24 L66 24" fill="none" stroke="#f4f7fb" stroke-width="5" stroke-linejoin="round"/></svg>
-    <h2>Draai je telefoon dwars</h2>
-    <p>Houd hem met twee handen vast, als een stuur.</p>
-    <p class="hint">Draait het scherm niet mee? Zet de schermrotatie-vergrendeling even uit.</p>
-  </div>
 </div>
 
 <script defer src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
@@ -253,6 +251,8 @@ function controller(){
     render();
   }
   setMode(mode);
+  try{if(localStorage.getItem('race-flip')==='1')$('ctl').classList.add('flip')}catch(e){}
+  $('cFlip').addEventListener('click',()=>{const on=$('ctl').classList.toggle('flip');try{localStorage.setItem('race-flip',on?'1':'0')}catch(e){}});
 
   /* ---- knoppen (meerdere vingers tegelijk) ---- */
   for(const k of ['L','R']){
