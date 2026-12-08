@@ -111,13 +111,17 @@ input.name:focus{outline:2px solid var(--yel);outline-offset:1px}
 .fld input.name{text-align:left;width:230px}
 .mright .row{justify-content:flex-start;margin-top:12px}
 .mleft .mlogo{display:none}
+.trk{display:inline-flex;align-items:center;gap:10px;margin:8px 0 14px}
+.trk button{width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:#0b1626;color:var(--yel);font-size:15px;line-height:1}
+.trkn{min-width:170px;text-align:center}.trkn b{display:block;font:22px/1.15 "Russo One",sans-serif}.trkn small{color:var(--soft);font-size:13px}
+.mtrk{display:none}.mtrk .trk{margin:0 0 10px;gap:6px}.mtrk .trkn{min-width:0;flex:1}.mtrk .trkn b{font-size:17px}.mtrk .trkn small{display:none}.mtrk .trk button{width:30px;height:30px;font-size:12px}
 #game{container:game / size}
 @container game (max-width:620px){.mcols{flex-direction:column}.mleft{order:2;flex:0 0 auto;width:100%}.mright{width:100%}
-  .mhead{display:block!important}.mleft .mlogo{display:none!important}}
+  .mhead{display:block!important}.mleft .mlogo,.mtrk{display:none!important}}
 /* lage schermen (telefoon liggend): menu compacter, zodat Start altijd in beeld blijft */
 @media (max-height:520px),(orientation:portrait) and (max-width:520px){
   .ov{padding:46px 10px 8px}
-  .mhead{display:none}.mleft .mlogo{display:block;font-size:30px;margin:0 0 8px;text-align:left}
+  .mhead{display:none}.mleft .mlogo{display:block;font-size:30px;margin:0 0 6px;text-align:left}.mtrk{display:block}
   .mleft{flex-basis:205px;padding:9px 11px}.mleft h4{font-size:14px;margin:0 0 5px}.mleft p{font-size:12.5px;line-height:1.38;margin:0 0 6px}
   .mcols{gap:14px}.fld{margin:0 0 6px}.fld>span{font-size:12px;margin:0 0 3px}.mright .row{margin-top:8px}
   .panel{padding:12px 16px;border-radius:14px}
@@ -400,7 +404,7 @@ function controller(){
    SCHERM: HET SPEL
    ===================================================================== */
 function game(){
-const LAPS=3,TRACK='Duinring';
+const LAPS=3;let TRACK='Duinring',TR=null;
 /* De weg bestaat uit korte stukjes (segmenten). Per stukje bewaren we de bocht en de hoogte.
    Bij het tekenen projecteren we ze van ver naar dichtbij: de klassieke 'pseudo-3D'-racer. */
 const SEG=200,ROADW=2000,RUMBLE=3,LANES=3,FOV=100,CAMH=1000,FOG=5;
@@ -408,8 +412,40 @@ const CAMD=1/Math.tan(FOV/2*Math.PI/180),PZ=CAMH*CAMD;
 const MAXS=SEG*60,ACC=MAXS/4.6,BRK=-MAXS*1.1,DEC=-MAXS/5,OFFDEC=-MAXS/1.8,OFFLIM=MAXS/4,CENT=.4,STEERK=1.7,PW=.32,KMH=320;
 const CARLEN=340,CURVK=.022,GAP=SEG*3;
 const GEARS=[0,.1,.2,.31,.43,.56,.7,.85,1.01];
-const COL={sky1:'#2b78c9',sky2:'#cdeaf7',fog:'#cdeaf7',far:'#9fbfd3',near:'#4d8c4a',grass:['#64b440','#5aa63a'],
+let COL={sky1:'#2b78c9',sky2:'#cdeaf7',fog:'#cdeaf7',far:'#9fbfd3',near:'#4d8c4a',grass:['#64b440','#5aa63a'],
   rumble:['#f4f4f4','#d42a2a'],road:['#727272','#6b6b6b'],lane:'#ededed'};
+/* ---------- banen ----------
+   Elke baan is een lijst stukken: [in, vast, uit, bocht (- links / + rechts), heuvel, (bochtnaam), (bordtekst)].
+   Echte circuits zijn een vrije vertaling: de volgorde en het karakter van de bochten kloppen, de exacte maat niet. */
+const TRACKS=[
+  {id:'duinring',name:'Duinring',sub:'fantasiebaan',decor:'forest',clouds:5,seed:11,
+   col:{sky1:'#2b78c9',sky2:'#cdeaf7',fog:'#cdeaf7',far:'#9fbfd3',near:'#4d8c4a',grass:['#64b440','#5aa63a'],rumble:['#f4f4f4','#d42a2a'],road:['#727272','#6b6b6b'],lane:'#ededed'},
+   road:[[10,60,10,0,0],[25,50,25,-4,0],[25,25,25,0,20],[25,50,25,6,-20],[40,60,40,0,0],
+     [25,25,25,-2,0],[25,25,25,4,10],[25,25,25,2,0],[25,25,25,-3,-10],
+     [50,80,50,3,30],[25,25,25,0,-15],[25,50,25,-6,-15],[40,50,40,0,0],[25,50,25,4,10],[25,40,25,-3,0]],
+   close:[60,60,60,-1]},
+  {id:'zandvoort',name:'Zandvoort',sub:'duinen en kombochten',decor:'dunes',clouds:12,seed:7,
+   col:{sky1:'#5d8fc4',sky2:'#e4ecf1',fog:'#e4ecf1',far:'#d9caa3',near:'#c6ad74',grass:['#cdb781','#c4ad76'],rumble:['#f4f4f4','#d42a2a'],road:['#6f6f6f','#696969'],lane:'#ededed'},
+   road:[[10,120,10,0,0],
+     [20,70,20,6,0,'TARZAN','bocht 1'],
+     [10,20,10,0,3],
+     [20,30,20,3,4,'GERLACH','bocht 2'],
+     [20,60,20,-6,-4,'HUGENHOLTZ','kombocht'],
+     [20,30,20,-2,12,'HUNSERUG','bocht 4'],
+     [25,40,25,1.5,-8],
+     [15,15,15,2,0],[15,15,15,-2,0],
+     [25,40,25,3,10,'SCHEIVLAK','bocht 7'],
+     [15,20,15,0,-10],
+     [20,35,20,4,0,'MASTERS','bocht 8'],
+     [20,40,20,3,-5],
+     [20,40,20,5,0],
+     [20,80,20,0,4],
+     [15,20,15,-4,0,'HANS ERNST','bocht 11'],[15,20,15,4,0],
+     [20,25,20,3,-3],
+     [25,60,25,4,0,'LUYENDIJK','kombocht']],
+   close:[40,40,40,0]}
+];
+let N=0,START=0,LINE=0;const touched=[],trackNames=[];
 /* niveaus: topsnelheid van de computerauto's (deel van de maximale snelheid) */
 const LV={easy:{n:'Makkelijk',a:.62,b:.74},normal:{n:'Normaal',a:.77,b:.87},hard:{n:'Moeilijk',a:.89,b:.99}};
 const TEAM=[{c:'#d8262c',d:'#8f1418',t:'#fff',num:'1',name:'Speler 1'},{c:'#19a9cf',d:'#0c5f75',t:'#fff',num:'2',name:'Speler 2'}];
@@ -441,17 +477,20 @@ function addRoad(enter,hold,leave,curve,hill){
   for(let n=0;n<hold;n++)addSeg(curve,easeInOut(sy,ey,(enter+n)/tot));
   for(let n=0;n<leave;n++)addSeg(easeInOut(curve,0,n/leave),easeInOut(sy,ey,(enter+hold+n)/tot));
 }
-/* [in, vast, uit, bocht(- links / + rechts), heuvel] */
-[[10,60,10,0,0],[25,50,25,-4,0],[25,25,25,0,20],[25,50,25,6,-20],[40,60,40,0,0],
- [25,25,25,-2,0],[25,25,25,4,10],[25,25,25,2,0],[25,25,25,-3,-10],
- [50,80,50,3,30],[25,25,25,0,-15],[25,50,25,-6,-15],[40,50,40,0,0],[25,50,25,4,10],[25,40,25,-3,0]
-].forEach(a=>addRoad(...a));
-addRoad(60,60,60,-1,-lastY()/SEG);
-addRoad(10,40,10,0,0);
-trackLen=segs.length*SEG;
-const N=segs.length;
-const START=Math.floor(PZ/SEG)%N,LINE=START*SEG;
-segs[START].start=1;segs[START+1].start=2;
+function buildTrack(def){
+  TR=def;TRACK=def.name;COL=def.col;
+  segs.length=0;touched.length=0;trackNames.length=0;
+  for(const a of def.road){
+    if(a[5])trackNames.push({n:segs.length,curve:a[3],label:a[5]});
+    addRoad(a[0],a[1],a[2],a[3],a[4]);
+  }
+  const c=def.close;addRoad(c[0],c[1],c[2],c[3],-lastY()/SEG);
+  addRoad(10,40,10,0,0);
+  trackLen=segs.length*SEG;N=segs.length;
+  START=Math.floor(PZ/SEG)%N;LINE=START*SEG;
+  segs[START].start=1;segs[START+1].start=2;
+  decorate(def);
+}
 const md=v=>((v%trackLen)+trackLen)%trackLen;
 const segAt=d=>segs[Math.floor(md(d)/SEG)%N];
 function dzOf(a,b){let z=md(b.d-a.d);if(z>trackLen/2)z-=trackLen;return z}
@@ -508,6 +547,27 @@ function buildArt(){
       g.closePath();g.fill()}
   });
   IMG.chR=chev(1);IMG.chL=chev(-1);
+  IMG.s6=sign('ZANDVOORT','aan zee','#f07a1a','#fff');
+  for(const t of TRACKS)for(const a of t.road)if(a[5]){IMG['c_'+a[5]]=sign(a[5],a[6]||'','#ffffff','#10213a');SPR['c_'+a[5]]={w:1,col:1}}
+  IMG.helm=mk(170,100,(g,w,h)=>{ /* helmgras op een zandheuveltje */
+    g.fillStyle='#d8c48f';g.beginPath();g.ellipse(w/2,h-10,w/2-6,16,0,0,7);g.fill();
+    g.strokeStyle='#7f9a5a';g.lineWidth=4;g.lineCap='round';
+    for(let i=0;i<22;i++){const x=20+i*6+(i%3)*2,lean=(i-11)*2.2;g.beginPath();g.moveTo(x,h-14);g.quadraticCurveTo(x+lean*.4,h-50,x+lean,h-70-(i%4)*7);g.stroke()}
+    g.strokeStyle='#a3b878';g.lineWidth=2.5;
+    for(let i=0;i<10;i++){const x=34+i*11,lean=(i-5)*3;g.beginPath();g.moveTo(x,h-14);g.quadraticCurveTo(x+lean*.3,h-40,x+lean,h-58);g.stroke()}
+  });
+  IMG.stand=mk(640,280,(g,w,h)=>{ /* tribune met oranje publiek */
+    g.fillStyle='#5b6470';g.fillRect(20,40,w-40,h-40);
+    g.fillStyle='#3e4651';g.fillRect(0,20,w,26);
+    g.fillStyle='#8a929c';for(let x=40;x<w-30;x+=120)g.fillRect(x,46,10,h-46);
+    let sd=5;const r=()=>{sd=(sd*16807)%2147483647;return sd/2147483647};
+    for(let row=0;row<6;row++)for(let x=34;x<w-34;x+=13){
+      const y=70+row*32+(x%26?4:0),c=r();
+      g.fillStyle=c<.55?'#f07a1a':c<.7?'#ffffff':c<.82?'#1d4fb8':'#d42a2a';
+      g.beginPath();g.arc(x,y,5.5,0,7);g.fill();g.fillRect(x-5,y+4,10,12);
+    }
+    g.fillStyle='#d9d9d9';for(let row=0;row<6;row++)g.fillRect(28,90+row*32,w-56,4);
+  });
   IMG.gantry=mk(1100,360,(g,w)=>{
     g.fillStyle='#5b6470';g.fillRect(30,90,40,270);g.fillRect(w-70,90,40,270);
     g.fillStyle='#10213a';g.fillRect(0,20,w,120);
@@ -518,30 +578,46 @@ function buildArt(){
   for(const c of cars)c.art=ART[c.artKey];
 }
 let cars=[];
+const SPR={tree:{w:.75,col:1},bush:{w:.55,col:1},s1:{w:1,col:1},s2:{w:1,col:1},s3:{w:1,col:1},s4:{w:1,col:1},s5:{w:1,col:1},s6:{w:1,col:1},
+  chR:{w:.5,col:1},chL:{w:.5,col:1},gantry:{w:2.75,col:0},helm:{w:.42,col:0},stand:{w:1.7,col:1}};
 buildArt();
 if(document.fonts&&document.fonts.load){document.fonts.load('40px "Russo One"').then(buildArt).catch(()=>{})}
 
-const SPR={tree:{w:.75,col:1},bush:{w:.55,col:1},s1:{w:1,col:1},s2:{w:1,col:1},s3:{w:1,col:1},s4:{w:1,col:1},s5:{w:1,col:1},
-  chR:{w:.5,col:1},chL:{w:.5,col:1},gantry:{w:2.75,col:0}};
+
 function addSpr(n,k,off){if(n>=0&&n<N)segs[n].sprites.push({k,off,w:SPR[k].w,col:SPR[k].col})}
-(function decorate(){
-  let seed=11;const rnd=()=>{seed=(seed*16807)%2147483647;return (seed-1)/2147483646};
+function decorate(def){
+  let seed=def.seed||11;const rnd=()=>{seed=(seed*16807)%2147483647;return (seed-1)/2147483646};
   addSpr(START,'gantry',0);
-  for(let n=START+12;n<N-8;n+=3+Math.floor(rnd()*4)){
-    if(segs[n].sprites.length)continue;
-    const side=rnd()<.5?-1:1;addSpr(n,rnd()<.72?'tree':'bush',side*(1.55+rnd()*3.2));
-    if(rnd()<.35)addSpr(n,'tree',-side*(1.7+rnd()*3));
+  /* bochtnamen eerst, zodat het decor eromheen valt */
+  for(const t of trackNames)addSpr(Math.max(START+6,t.n-26),'c_'+t.label,t.curve>0?-1.35:1.35);
+  if(def.decor==='dunes'){
+    /* tribunes langs het rechte stuk en buiten de eerste bocht */
+    for(let n=N-150;n<N-6;n+=10)addSpr(n,'stand',1.5);
+    for(let n=START+24;n<START+120;n+=10)addSpr(n,'stand',1.5);
+    if(trackNames[0])for(let n=trackNames[0].n;n<trackNames[0].n+70;n+=12)addSpr(n,'stand',-1.6);
+    for(let n=START+8;n<N-4;n+=2+Math.floor(rnd()*3)){
+      if(segs[n].sprites.length)continue;
+      const side=rnd()<.5?-1:1;addSpr(n,'helm',side*(1.3+rnd()*2.8));
+      if(rnd()<.55)addSpr(n,'helm',-side*(1.35+rnd()*3.2));
+      if(rnd()<.05)addSpr(n,rnd()<.5?'tree':'bush',side*(3+rnd()*2));
+    }
+  }else{
+    for(let n=START+12;n<N-8;n+=3+Math.floor(rnd()*4)){
+      if(segs[n].sprites.length)continue;
+      const side=rnd()<.5?-1:1;addSpr(n,rnd()<.72?'tree':'bush',side*(1.55+rnd()*3.2));
+      if(rnd()<.35)addSpr(n,'tree',-side*(1.7+rnd()*3));
+    }
   }
   for(let n=0;n<N;n++){
     const c=segs[n].curve;
     if(Math.abs(c)>=2.5&&n%11===0)addSpr(n,c>0?'chR':'chL',c>0?-1.28:1.28);
   }
-  const boards=['s2','s1','s3','s5','s1','s2','s3','s1'];
-  for(let i=0;i<boards.length;i++){const n=Math.floor(30+i*(N-60)/boards.length);addSpr(n,boards[i],i%2?1.35:-1.35)}
+  const boards=def.decor==='dunes'?['s6','s1','s3','s6','s5','s1']:['s2','s1','s3','s5','s1','s2','s3','s1'];
+  for(let i=0;i<boards.length;i++){const n=Math.floor(60+i*(N-120)/boards.length);addSpr(n,boards[i],i%2?1.35:-1.35)}
   for(let n=1;n<N;n++){
-    if(Math.abs(segs[n].curve)>=4&&Math.abs(segs[n-1].curve)<4&&n>45){addSpr(n-40,'s4',segs[n].curve>0?-1.35:1.35)}
+    if(Math.abs(segs[n].curve)>=4&&Math.abs(segs[n-1].curve)<4&&n>45&&!segs[n-40].sprites.some(x=>x.k.startsWith('c_'))){addSpr(n-40,'s4',segs[n].curve>0?-1.35:1.35)}
   }
-})();
+}
 
 /* ---------- geluid ---------- */
 let ac=null,mute=false;const engs=[null,null];
@@ -572,10 +648,12 @@ function setSnd(){$('snd').textContent='Geluid: '+(mute?'uit':'aan')}
 setSnd();
 
 /* ---------- instellingen ---------- */
-let nP=1,nAI=5,lvl='normal',how='phone';
-try{const o=JSON.parse(localStorage.getItem('race-set')||'{}');if(o.nP===2)nP=2;if([0,3,5].includes(o.nAI))nAI=o.nAI;if(LV[o.lvl])lvl=o.lvl;if(o.how==='dev')how='dev'}catch(e){}
+let nP=1,nAI=5,lvl='normal',how='phone',ti=0;
+try{const o=JSON.parse(localStorage.getItem('race-set')||'{}');if(o.nP===2)nP=2;if([0,3,5].includes(o.nAI))nAI=o.nAI;if(LV[o.lvl])lvl=o.lvl;if(o.how==='dev')how='dev';
+  const k=TRACKS.findIndex(t=>t.id===o.trk);if(k>=0)ti=k}catch(e){}
+buildTrack(TRACKS[ti]);
 if(how==='dev')nP=1;
-function saveSet(){try{localStorage.setItem('race-set',JSON.stringify({nP,nAI,lvl,how}))}catch(e){}}
+function saveSet(){try{localStorage.setItem('race-set',JSON.stringify({nP,nAI,lvl,how,trk:TRACKS[ti].id}))}catch(e){}}
 const esc=t=>String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const cleanName=t=>String(t||'').replace(/[<>&"]/g,'').replace(/\s+/g,' ').trim().slice(0,12);
 let record=null,recName='';
@@ -707,8 +785,9 @@ function ordinal(n){return n+'e'}
 function refresh(){
   if(st==='menu'){
     /* links een korte uitleg, rechts de instellingen met het label direct boven de knoppen */
-    show('<div class="mhead"><h1 class="logo">RACE<em>!</em></h1><p class="sub">Baan: '+TRACK+' · '+LAPS+' rondes</p></div>'+
-      '<div class="mcols"><div class="mleft"><p class="logo mlogo">RACE<em>!</em></p><h4>Zo kies je</h4>'+
+    const trk='<div class="trk"><button type="button" data-a="tprev" aria-label="Vorige baan">◀</button><div class="trkn"><b>'+esc(TR.name)+'</b><small>'+esc(TR.sub)+' · '+LAPS+' rondes</small></div><button type="button" data-a="tnext" aria-label="Volgende baan">▶</button></div>';
+    show('<div class="mhead"><h1 class="logo">RACE<em>!</em></h1>'+trk+'</div>'+
+      '<div class="mcols"><div class="mleft"><p class="logo mlogo">RACE<em>!</em></p><div class="mtrk">'+trk+'</div><h4>Zo kies je</h4>'+
         '<p><b>Op dit apparaat:</b> je speelt op je telefoon of tablet zelf. Kantelen is sturen.</p>'+
         '<p><b>Met extra telefoon:</b> open het spel op een tablet of laptop en scan de QR-code. Je telefoon wordt het stuur.</p>'+
         (record&&nP===1?'<p class="rec">Baanrecord: '+fmt(record)+(recName?' ('+esc(recName)+')':'')+'</p>':'')+
@@ -759,6 +838,7 @@ panel.addEventListener('click',e=>{
     saveSet();loadRec();refresh();return}
   const b=e.target.closest('[data-a]');if(!b)return;
   const a=b.dataset.a;
+  if(a==='tprev'||a==='tnext'){ti=(ti+(a==='tnext'?1:-1)+TRACKS.length)%TRACKS.length;buildTrack(TRACKS[ti]);saveSet();loadRec();setupRace(true);refresh();return}
   if(a==='start'&&how==='dev'){devStart();return}
   if(a==='flip'){const on=document.body.classList.toggle('flip');try{localStorage.setItem('race-flip',on?'1':'0')}catch(x){}return}
   if(a==='start'){st='lobby';ctrl='phone';HU.forEach(h=>h.ready=false);ensurePeer();refresh();pushState();tryStart()}
@@ -961,6 +1041,17 @@ function project(p,cx,cy,cz){
   p.s.w=Math.round(p.s.scale*ROADW*W/2);
 }
 function quad(x1,y1,x2,y2,x3,y3,x4,y4,c){ctx.fillStyle=c;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.lineTo(x3,y3);ctx.lineTo(x4,y4);ctx.closePath();ctx.fill()}
+/* wolken: vaste set, schuift mee met het verre decor */
+const CLOUDS=[],PUFF=[[0,0,1],[.95,.18,.78],[-.95,.2,.72],[.42,-.38,.74],[-.45,-.3,.6],[1.7,.34,.5],[-1.6,.36,.48]];
+(function(){let sd=3;const r=()=>{sd=(sd*16807)%2147483647;return sd/2147483647};for(let i=0;i<16;i++)CLOUDS.push({x:r(),y:.05+r()*.27,s:.028+r()*.04,a:.72+r()*.25})})();
+function clouds(c,n){
+  for(let i=0;i<n&&i<CLOUDS.length;i++){
+    const k=CLOUDS[i];let x=(((k.x-c.sky*1.4)%1)+1)%1;x=x*W*1.5-W*.25;
+    const y=H*k.y,sz=H*k.s;ctx.fillStyle='rgba(255,255,255,'+k.a.toFixed(2)+')';
+    for(const p of PUFF){ctx.beginPath();ctx.ellipse(x+p[0]*sz,y+p[1]*sz,p[2]*sz,p[2]*sz*.72,0,0,7);ctx.fill()}
+    ctx.fillStyle='rgba(205,220,232,'+(k.a*.5).toFixed(2)+')';ctx.beginPath();ctx.ellipse(x,y+sz*.45,sz*2.1,sz*.32,0,0,7);ctx.fill();
+  }
+}
 let EXT=0; /* 1 = teken ruimer dan het beeld, zodat een scheef gehouden scherm geen lege hoeken toont */
 function ridge(off,base,amp,color,f,sd){
   const x0=EXT?-W*.5:0,x1=EXT?W*1.5:W,yb=EXT?H*1.6:H;
@@ -1010,7 +1101,6 @@ function drawOther(o,sg){
   if(dw<2||dw>W*1.5)return;
   blit(o.art,cx-dw/2,cy-dh,dw,dh,sg.clip,sg.fog);
 }
-const touched=[];
 function placeCars(){
   for(const sg of touched)sg.cars.length=0;touched.length=0;
   for(const c of cars){const sg=segAt(c.d);if(!sg.cars.length)touched.push(sg);sg.cars.push(c)}
@@ -1022,6 +1112,7 @@ function renderView(ox,vw,c,draw){
   const py=ps.p1.w.y+(ps.p2.w.y-ps.p1.w.y)*pp,pos=md(camZ);
   const skyg=ctx.createLinearGradient(0,0,0,H*.58);skyg.addColorStop(0,COL.sky1);skyg.addColorStop(1,COL.sky2);
   ctx.fillStyle=skyg;if(EXT)ctx.fillRect(-W*.5,-H*.6,W*2,H*2.4);else ctx.fillRect(0,0,W,H);
+  if(TR&&TR.clouds)clouds(c,TR.clouds);
   ridge(c.sky,H*.5,H*.17,COL.far,[2,5,11],1.3);
   ridge(c.hill,H*.53,H*.1,COL.near,[3,7,13],4.1);
   let maxy=EXT?H*1.45:H,x=0,dx=-(base.curve*bp);
