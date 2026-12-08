@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Verbindingstest</title>
+<style>
+/* Bewust eenvoudig gehouden (geen nieuwe JavaScript-trucs), zodat ook oude tv-browsers dit kunnen lezen. */
+body{margin:0;background:#0b1626;color:#f4f7fb;font:18px/1.45 Arial,Helvetica,sans-serif}
+.wrap{max-width:1200px;margin:0 auto;padding:24px}
+h1{margin:0 0 4px;font-size:34px}
+.sub{color:#b9c7da;margin:0 0 18px}
+.grid{display:flex;gap:28px;align-items:flex-start;flex-wrap:wrap}
+.list{flex:1 1 560px}
+.row{display:flex;gap:14px;align-items:flex-start;padding:7px 10px;border-bottom:1px solid #25406a}
+.ic{width:34px;height:34px;border-radius:50%;flex:0 0 34px;display:flex;align-items:center;justify-content:center;font-weight:bold;font-size:20px;background:#25406a;color:#b9c7da}
+.ok .ic{background:#1f8f4a;color:#fff}.bad .ic{background:#c7272e;color:#fff}.run .ic{background:#b38f10;color:#fff}
+.t{font-weight:bold;font-size:20px}
+.d{color:#b9c7da;font-size:16px;word-break:break-word}
+.side{flex:0 0 300px;text-align:center}
+.qr{background:#fff;border-radius:14px;padding:10px;display:inline-block;width:260px}
+.qr svg{display:block;width:100%;height:auto}
+.code{font-size:22px;letter-spacing:.1em;margin-top:8px}
+.concl{margin-top:22px;padding:16px 18px;border-radius:12px;background:#10213a;border:2px solid #ffd23f;font-size:20px}
+.concl b{color:#ffd23f}
+.small{font-size:14px;color:#8fa3bf;margin-top:16px}
+@media (max-width:700px){body{font-size:16px}h1{font-size:26px}.t{font-size:17px}.side{flex:1 1 100%}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1 id="title">Verbindingstest</h1>
+  <p class="sub" id="sub">Even geduld…</p>
+  <div class="grid">
+    <div class="list" id="list"></div>
+    <div class="side" id="side"></div>
+  </div>
+  <div class="concl" id="concl" style="display:none"></div>
+  <p class="small" id="ua"></p>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script>
+(function(){
+'use strict';
+var PRE='lmi-rtest-';
+var STUN={urls:'stun:stun.l.google.com:19302'};
+var TURN_PEERJS={urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'],username:'peerjs',credential:'peerjsp'};
+var TURN_OPEN={urls:['turn:openrelay.metered.ca:80','turn:openrelay.metered.ca:443','turn:openrelay.metered.ca:443?transport=tcp'],username:'openrelayproject',credential:'openrelayproject'};
+var ROUNDS=[
+  {n:'Rechtstreeks (zoals het spel)',cfg:{iceServers:[STUN]}},
+  {n:'Via tussenstation van PeerJS',cfg:{iceServers:[TURN_PEERJS],iceTransportPolicy:'relay'}},
+  {n:'Via tussenstation Open Relay',cfg:{iceServers:[TURN_OPEN],iceTransportPolicy:'relay'}}
+];
+function $(id){return document.getElementById(id)}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+var rows={};
+function row(key,title){
+  var d=document.createElement('div');d.className='row';
+  d.innerHTML='<div class="ic">…</div><div><div class="t">'+esc(title)+'</div><div class="d"></div></div>';
+  $('list').appendChild(d);rows[key]=d;return d;
+}
+function set(key,state,text){
+  var d=rows[key];if(!d)return;
+  d.className='row '+(state||'');
+  d.querySelector('.ic').textContent=state==='ok'?'✓':state==='bad'?'✗':state==='run'?'…':'·';
+  if(text!=null)d.querySelector('.d').textContent=text;
+}
+var res={};
+function chromeVer(){var m=navigator.userAgent.match(/Chrom(e|ium)\/(\d+)/);return m?Number(m[2]):null}
+$('ua').textContent='Browser: '+navigator.userAgent;
+
+var q=location.search.match(/[?&]t=([A-Za-z0-9]{4,12})/);
+if(q)phone(q[1].toUpperCase());else tv();
+
+/* ---------------- verzamel adressen (ICE-kandidaten) ---------------- */
+function gather(cfg,ms){
+  return new Promise(function(resolve){
+    var out={host:0,mdns:0,srflx:0,relay:0,err:null};
+    var pc;
+    try{pc=new RTCPeerConnection(cfg)}catch(e){out.err=e.message||String(e);resolve(out);return}
+    try{pc.createDataChannel('x')}catch(e){}
+    pc.onicecandidate=function(e){
+      if(!e.candidate||!e.candidate.candidate)return;
+      var c=e.candidate.candidate,m=c.match(/ typ (\w+)/),t=m?m[1]:'';
+      if(t==='host'){if(/\.local/.test(c))out.mdns++;else out.host++}
+      else if(t==='srflx'||t==='prflx')out.srflx++;
+      else if(t==='relay')out.relay++;
+    };
+    pc.createOffer().then(function(o){return pc.setLocalDescription(o)}).catch(function(e){out.err=e.message||String(e)});
+    setTimeout(function(){try{pc.close()}catch(e){}resolve(out)},ms||5000);
+  });
+}
+function descr(o){
+  if(o.err)return 'Fout: '+o.err;
+  var p=[];
+  if(o.host)p.push(o.host+'× thuisadres');
+  if(o.mdns)p.push(o.mdns+'× verborgen thuisadres (.local)');
+  if(o.srflx)p.push(o.srflx+'× internetadres');
+  if(o.relay)p.push(o.relay+'× tussenstation');
+  return p.length?p.join(', '):'geen adressen gevonden';
+}
+
+/* ---------------- binnen-de-browser test (twee verbindingen in één pagina) ---------------- */
+function loopback(){
+  return new Promise(function(resolve){
+    var done=false;function fin(ok,msg){if(done)return;done=true;try{a.close();b.close()}catch(e){}resolve({ok:ok,msg:msg})}
+    var a,b;
+    try{a=new RTCPeerConnection({iceServers:[]});b=new RTCPeerConnection({iceServers:[]})}catch(e){resolve({ok:false,msg:'RTCPeerConnection werkt niet: '+(e.message||e)});return}
+    a.onicecandidate=function(e){if(e.candidate)b.addIceCandidate(e.candidate).catch(function(){})};
+    b.onicecandidate=function(e){if(e.candidate)a.addIceCandidate(e.candidate).catch(function(){})};
+    var ch=a.createDataChannel('t');
+    b.ondatachannel=function(e){e.channel.onmessage=function(m){if(m.data==='ping')fin(true,'Datakanaal opent en berichten komen aan.')}};
+    ch.onopen=function(){ch.send('ping')};
+    a.createOffer().then(function(o){return a.setLocalDescription(o)}).then(function(){return b.setRemoteDescription(a.localDescription)})
+     .then(function(){return b.createAnswer()}).then(function(o){return b.setLocalDescription(o)}).then(function(){return a.setRemoteDescription(b.localDescription)})
+     .catch(function(e){fin(false,'Fout bij opzetten: '+(e.message||e))});
+    setTimeout(function(){fin(false,'Geen verbinding binnen 8 seconden.')},8000);
+  });
+}
+
+/* ---------------- welke route is gekozen? ---------------- */
+function routeOf(pc){
+  if(!pc||!pc.getStats)return Promise.resolve('');
+  return pc.getStats().then(function(st){
+    var pair=null,loc={},rem={};
+    st.forEach(function(r){
+      if(r.type==='candidate-pair'&&r.state==='succeeded'&&(r.nominated||r.selected))pair=r;
+      if(r.type==='local-candidate')loc[r.id]=r;if(r.type==='remote-candidate')rem[r.id]=r;
+    });
+    if(!pair)return '';
+    var nm={host:'thuisnetwerk',srflx:'via internet',prflx:'via internet',relay:'tussenstation'};
+    var l=loc[pair.localCandidateId],r=rem[pair.remoteCandidateId];
+    return 'route: tv '+(l?nm[l.candidateType]||l.candidateType:'?')+' ↔ telefoon '+(r?nm[r.candidateType]||r.candidateType:'?');
+  }).catch(function(){return ''});
+}
+
+/* ================= TV ================= */
+function tv(){
+  $('title').textContent='Verbindingstest · scherm';
+  $('sub').textContent='Open deze pagina op de tv. Scan daarna de QR-code met je telefoon.';
+  row('b','Browser');row('w','WebRTC binnen deze browser');row('g1','Adressen van dit scherm (zonder tussenstation)');
+  row('g2','Tussenstation PeerJS bereikbaar');row('g3','Tussenstation Open Relay bereikbaar');row('s','Koppeldienst bereikbaar');
+  for(var i=0;i<ROUNDS.length;i++)row('r'+i,'Telefoon · '+ROUNDS[i].n);
+  var v=chromeVer();
+  var hasRTC=typeof window.RTCPeerConnection==='function';
+  set('b',v?'ok':'',(v?'Chromium '+v:'Onbekende browser')+(hasRTC?' · WebRTC aanwezig':' · WebRTC ONTBREEKT'));
+  res.rtc=hasRTC;
+  if(!hasRTC){set('w','bad','Deze browser kent WebRTC niet.');conclude();return}
+  set('w','run','Bezig…');
+  loopback().then(function(r){res.loop=r.ok;set('w',r.ok?'ok':'bad',r.msg);
+    set('g1','run','Bezig…');return gather({iceServers:[STUN]},5000)})
+  .then(function(o){res.g1=o;set('g1',(o.host||o.mdns||o.srflx)?'ok':'bad',descr(o));
+    set('g2','run','Bezig…');return gather({iceServers:[TURN_PEERJS]},7000)})
+  .then(function(o){res.g2=o.relay>0;set('g2',o.relay?'ok':'bad',o.relay?descr(o):'Geen tussenstation-adres gekregen.');
+    set('g3','run','Bezig…');return gather({iceServers:[TURN_OPEN]},7000)})
+  .then(function(o){res.g3=o.relay>0;set('g3',o.relay?'ok':'bad',o.relay?descr(o):'Geen tussenstation-adres gekregen.');startPeer()});
+}
+var tvPeer=null,code='';
+function startPeer(){
+  if(!window.Peer){set('s','bad','PeerJS kon niet laden.');conclude();return}
+  var A='ABCDEFGHJKMNPQRSTUVWXYZ23456789';code='';for(var i=0;i<6;i++)code+=A[Math.floor(Math.random()*A.length)];
+  set('s','run','Bezig…');
+  tvPeer=new Peer(PRE+code,{debug:0,config:{iceServers:[STUN,TURN_PEERJS,TURN_OPEN]}});
+  tvPeer.on('open',function(){
+    set('s','ok','Verbonden met de koppeldienst.');
+    var url=location.origin+location.pathname+'?t='+code;
+    var html='';
+    if(window.qrcode){var q=window.qrcode(0,'M');q.addData(url);q.make();html='<div class="qr">'+q.createSvgTag({cellSize:4,margin:6,scalable:true})+'</div>'}
+    $('side').innerHTML=html+'<div class="code">Code: '+code+'</div><p class="d">Scan met je telefoon.<br>Gebruik hetzelfde wifi als altijd.</p>';
+    for(var k=0;k<ROUNDS.length;k++)set('r'+k,'','Wacht op telefoon…');
+  });
+  tvPeer.on('error',function(e){if(e&&e.type==='peer-unavailable')return;set('s','bad','Fout: '+(e&&e.type||e));conclude()});
+  tvPeer.on('connection',function(c){
+    var i=c.metadata&&typeof c.metadata.round==='number'?c.metadata.round:-1;if(i<0||i>=ROUNDS.length)return;
+    var key='r'+i,last='aanvraag ontvangen';
+    set(key,'run','Aanvraag van telefoon ontvangen, bezig met verbinden…');
+    c.on('iceStateChanged',function(s){last=s;if(s==='failed'){set(key,'bad','Mislukt (ICE: failed).');res['r'+i]=false;conclude()}else if(rows[key].className.indexOf('ok')<0)set(key,'run','Bezig… (ICE: '+s+')')});
+    c.on('open',function(){
+      routeOf(c.peerConnection).then(function(rt){set(key,'ok','Gelukt. '+rt);res['r'+i]=true;conclude()});
+    });
+    c.on('data',function(d){if(d&&d.ping)c.send({pong:d.ping})});
+    setTimeout(function(){if(res['r'+i]==null){res['r'+i]=false;set(key,'bad','Mislukt na 20 seconden (laatste stand: '+last+').');conclude()}},20000);
+  });
+}
+function conclude(){
+  var t='';
+  if(res.rtc===false||res.loop===false)t='<b>Conclusie:</b> deze browser kan geen WebRTC. Het spel heeft hier een eigen server nodig (websockets).';
+  else if(res.r0===true)t='<b>Conclusie:</b> de rechtstreekse verbinding werkt hier wél. Dan zit het probleem in het spel zelf. Stuur een foto, dan zoek ik het uit.';
+  else if(res.r0===false&&res.r1===true)t='<b>Conclusie:</b> rechtstreeks lukt niet, via het tussenstation van PeerJS wel. Dat is in het spel te regelen.';
+  else if(res.r0===false&&res.r2===true)t='<b>Conclusie:</b> rechtstreeks lukt niet, via Open Relay wel. Met een gratis account bij Open Relay is dit in het spel op te lossen.';
+  else if(res.r0===false&&res.r1===false&&res.r2===false)t='<b>Conclusie:</b> geen enkele route werkt. Het spel heeft hier een eigen server nodig (websockets).';
+  if(t){$('concl').style.display='block';$('concl').innerHTML=t+'<br><span class="d">Maak een foto van dit scherm en stuur hem naar Claude.</span>'}
+}
+
+/* ================= TELEFOON ================= */
+function phone(code){
+  $('title').textContent='Verbindingstest · telefoon';
+  $('sub').textContent='Code '+code+'. Laat deze pagina open staan tot alle rondes klaar zijn.';
+  row('pb','Telefoon-browser');row('pg','Adressen van deze telefoon');
+  for(var i=0;i<ROUNDS.length;i++)row('r'+i,ROUNDS[i].n);
+  set('pb',typeof window.RTCPeerConnection==='function'?'ok':'bad',(chromeVer()?'Chromium '+chromeVer():'Safari of andere browser')+(window.RTCPeerConnection?' · WebRTC aanwezig':' · WebRTC ontbreekt'));
+  set('pg','run','Bezig…');
+  gather({iceServers:[STUN]},4000).then(function(o){set('pg',(o.host||o.mdns||o.srflx)?'ok':'bad',descr(o));runRound(0)});
+  function runRound(i){
+    if(i>=ROUNDS.length){$('sub').textContent='Klaar. Kijk op de tv voor de conclusie.';return}
+    if(!window.Peer){set('r'+i,'bad','PeerJS kon niet laden.');return}
+    set('r'+i,'run','Bezig…');
+    var p=new Peer({debug:0,config:ROUNDS[i].cfg}),fin=false,last='';
+    function end(ok,msg){if(fin)return;fin=true;set('r'+i,ok?'ok':'bad',msg);setTimeout(function(){try{p.destroy()}catch(e){}runRound(i+1)},800)}
+    p.on('open',function(){
+      var c=p.connect(PRE+code,{metadata:{round:i},serialization:'json',reliable:true});
+      c.on('iceStateChanged',function(s){last=s;if(s==='failed')end(false,'Mislukt (ICE: failed).')});
+      c.on('open',function(){var t0=Date.now();c.send({ping:t0});
+        c.on('data',function(d){if(d&&d.pong)end(true,'Gelukt, reactietijd '+(Date.now()-d.pong)+' ms.')});
+        setTimeout(function(){end(true,'Verbonden (geen antwoord op ping).')},4000)});
+    });
+    p.on('error',function(e){end(false,'Fout: '+(e&&e.type==='peer-unavailable'?'scherm niet gevonden':(e&&e.type||e)))});
+    setTimeout(function(){end(false,'Mislukt na 18 seconden'+(last?' (laatste stand: '+last+')':'')+'.')},18000);
+  }
+}
+})();
+</script>
+</body>
+</html>
