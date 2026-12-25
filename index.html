@@ -59,6 +59,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .btn{border:0;border-radius:12px;padding:12px 26px;font:20px/1.2 "Russo One",sans-serif;background:var(--yel);color:#1a1300;box-shadow:0 4px 0 #b38f10}
 .btn:active{transform:translateY(2px);box-shadow:0 2px 0 #b38f10}
 .btn.ghost{background:transparent;color:var(--txt);box-shadow:none;border:1px solid var(--line);font:600 15px/1.2 Inter,sans-serif;padding:9px 16px}
+a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:14px}
 .qr{display:inline-block;background:#fff;border-radius:14px;padding:8px;width:min(220px,36vh)}
 .qr svg{display:block;width:100%;height:auto}
@@ -798,7 +799,7 @@ function refresh(){
           :fld('Spelers','Spelers',[[1,'1 speler'],[2,'2 spelers']],nP))+
         fld('Tegenstanders','Tegenstanders',[[0,'Geen'],[3,'3 auto\'s'],[5,'5 auto\'s']],nAI)+
         fld('Niveau','Niveau',[['easy','Makkelijk'],['normal','Normaal'],['hard','Moeilijk']],lvl)+
-        '<div class="row"><button type="button" class="btn" data-a="start">Start</button></div>'+
+        '<div class="row"><button type="button" class="btn" data-a="start">Start</button><a class="btn ghost" href="../joho-gaming/">Terug naar de hal</a></div>'+
       '</div></div>');
     panel.classList.add('wide');
     const mn=$('mName');if(mn){mn.addEventListener('input',()=>{devName=cleanName(mn.value);try{localStorage.setItem('race-name',devName)}catch(e){}});mn.addEventListener('keydown',e=>{if(e.key==='Enter')mn.blur()})}
